@@ -2,7 +2,7 @@
 
 **English** | [简体中文](./README.zh-CN.md)
 
-FastCtx is the Rust file-tool library maintained by [fraternity-z](https://github.com/Ariember/fastctx) for CodeyX. This distribution adapts [yc-duan/fastctx](https://github.com/yc-duan/fastctx) for Codex native tool execution.
+FastCtx provides local file tools for Codex through a standalone stdio MCP server, `fastctx-mcp`. The same tools are available as a Rust library. This distribution is maintained by [fraternity-z](https://github.com/Ariember/fastctx) and derives from [yc-duan/fastctx](https://github.com/yc-duan/fastctx).
 
 | Tool | Purpose |
 | --- | --- |
@@ -13,6 +13,35 @@ FastCtx is the Rust file-tool library maintained by [fraternity-z](https://githu
 | `delete` | Preview or delete explicit files, empty directories, and symbolic links. |
 | `move` | Move or rename one entry within a filesystem, refusing existing destinations. |
 | `create_file` | Create a UTF-8 text file, refusing existing paths. |
+
+## Use via Kettu Marketplace (`.mcpb`)
+
+This repository also ships a lightweight MCP Bundle (`.mcpb`, built with `node scripts/build-mcpb.mjs`) for Kettu Marketplace and other MCPB hosts. Because the compiled `fastctx-mcp` binary embeds the `o200k_base` dictionary (~39 MB raw / ~19 MB compressed, above Kettu Marketplace's 10 MB bundle limit), `mcpb/launcher.mjs` downloads the matching platform binary from this repository's GitHub Release, verifies its SHA-256 against `SHA256SUMS`, caches it locally, and starts `fastctx-mcp` over stdio. Set `FASTCTX_BIN` to point to a local executable directly.
+
+## Modifications from upstream (`yc-duan/fastctx`)
+
+Compared with upstream [yc-duan/fastctx](https://github.com/yc-duan/fastctx), this distribution maintained by [fraternity-z](https://github.com/Ariember/fastctx) makes the following changes:
+
+- Retains the core Rust file tools (`inspect_local_file`, `grep`, `glob`, `replace`) with exact `o200k_base` token budgeting, atomic writes, and concurrency locks, while removing the upstream TUI control center, Bash/background job tools, PDF reader, self-updater, and upstream npm packages.
+- Adds `delete` (preview by default via `dry_run=true`), `move`, and `create_file` sharing the replacement service's in-process and cross-process locks.
+- Adds the standalone `fastctx-mcp` stdio MCP server (`src/bin/fastctx-mcp.rs`) and stdio contract tests (`tests/stdio_contract.rs`) alongside the CodeyX native Rust library API.
+- Adds the cross-platform GitHub Release workflow (`.github/workflows/release.yml`) and lightweight Kettu `.mcpb` launcher (`mcpb/`).
+
+## Use with local Codex
+
+From the repository root in Windows PowerShell, install the server with Cargo and register its absolute path with Codex. Cargo's bin directory must be on your `PATH`.
+
+```powershell
+cargo install --path . --locked --bin fastctx-mcp --force
+codex mcp add fastctx -- (Get-Command fastctx-mcp.exe).Source
+codex mcp get fastctx
+```
+
+The last command shows the registered executable. Start a new Codex session in your project and ask it to use FastCtx to find a file with `glob`. Codex starts the server and communicates over standard input and output.
+
+To update, close any Codex sessions using the executable, update this checkout, and rerun the `cargo install` command above. Codex uses the updated executable at the registered path the next time it starts the server.
+
+File operations use the server process's operating-system permissions. The working directory provides a default search path. Absolute paths can address files outside it, including for writes, moves, and deletions.
 
 ## Filesystem mutations
 
@@ -38,7 +67,7 @@ File operations run with the worker's operating-system permissions. CodeyX contr
 cargo fmt --all -- --check
 cargo check --locked --all-targets
 cargo test --locked --all-targets
-cargo build --locked --release --lib
+cargo build --locked --release --lib --bin fastctx-mcp
 ```
 
 Issues and contributions belong in [this repository](https://github.com/Ariember/fastctx/issues). See [CONTRIBUTING.md](./CONTRIBUTING.md).

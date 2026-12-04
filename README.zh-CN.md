@@ -2,7 +2,7 @@
 
 [English](./README.md) | **简体中文**
 
-FastCtx 是由 [fraternity-z](https://github.com/Ariember/fastctx) 为 CodeyX 维护的 Rust 文件工具库。本版本基于 [yc-duan/fastctx](https://github.com/yc-duan/fastctx) 修改，服务于 Codex 原生工具调用。
+FastCtx 通过独立的 stdio MCP 服务 `fastctx-mcp` 向本机 Codex 提供文件工具，也可以作为 Rust 库使用。本版本由 [fraternity-z](https://github.com/Ariember/fastctx) 维护，基于 [yc-duan/fastctx](https://github.com/yc-duan/fastctx) 修改。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -13,6 +13,35 @@ FastCtx 是由 [fraternity-z](https://github.com/Ariember/fastctx) 为 CodeyX �
 | `delete` | 预览或删除显式指定的文件、空目录和符号链接。 |
 | `move` | 在同一文件系统内移动或重命名一个路径项，目标存在时报错。 |
 | `create_file` | 创建 UTF-8 文本文件，路径存在时报错。 |
+
+## 通过 Kettu 市场（`.mcpb`）使用
+
+本仓库同时提供轻量级 MCP Bundle（`.mcpb`，通过 `node scripts/build-mcpb.mjs` 构建）用于 Kettu 市场及其他 MCPB 宿主。由于编译后的 `fastctx-mcp` 内嵌 `o200k_base` 词典表（原始约 39 MB、压缩后约 19 MB，超出 Kettu 市场 10 MB 单包上限），`mcpb/launcher.mjs` 会在首次启动时从本仓库对应版本的 GitHub Release 下载匹配平台的预编译二进制，对照 `SHA256SUMS` 校验 SHA-256 后缓存到本地并通过 stdio 启动。也可通过环境变量 `FASTCTX_BIN` 直接指定本地可执行文件路径。
+
+## 相对上游（`yc-duan/fastctx`）的修改说明
+
+与上游 [yc-duan/fastctx](https://github.com/yc-duan/fastctx) 相比，本发行版（[Ariember/fastctx](https://github.com/Ariember/fastctx)，维护者 `fraternity-z`）主要包含以下修改：
+
+- 精简为纯文件工具内核：保留 `inspect_local_file`、`grep`、`glob`、`replace` 及其 `o200k_base` token 预算、原子写入与并发锁保护，移除上游 TUI 控制中心、Bash/后台任务工具、PDF 读取、自更新与上游 npm 封装包。
+- 新增文件系统变更工具：`delete`（默认 `dry_run=true` 预览）、`move` 和 `create_file`，与替换服务共用进程内锁和跨进程锁。
+- 新增独立 stdio MCP 服务 `fastctx-mcp`（`src/bin/fastctx-mcp.rs`）及 stdio 契约测试（`tests/stdio_contract.rs`），同时保留 CodeyX 原生 Rust 库接口。
+- 新增跨平台 GitHub Release 工作流（`.github/workflows/release.yml`）与轻量级 Kettu `.mcpb` 启动器（`mcpb/`）。
+
+## 接入本机 Codex
+
+在仓库根目录打开 Windows PowerShell，用 Cargo 安装服务，再将可执行文件的绝对路径注册到 Codex。请确保 Cargo 的 bin 目录已加入 `PATH`。
+
+```powershell
+cargo install --path . --locked --bin fastctx-mcp --force
+codex mcp add fastctx -- (Get-Command fastctx-mcp.exe).Source
+codex mcp get fastctx
+```
+
+最后一条命令显示已注册的程序路径。在项目目录新开一个 Codex 会话，让它用 FastCtx 的 `glob` 查找一个文件。Codex 会启动服务，通过标准输入输出调用工具。
+
+更新时，关闭正在使用该程序的 Codex 会话，更新本仓库的源码，再执行上面的 `cargo install` 命令。下次启动服务时，Codex 会从已注册的路径加载新版本。
+
+文件操作使用服务进程的系统权限。工作目录是默认搜索路径，传入绝对路径也可以访问该目录以外的文件，包括写入、移动和删除。
 
 ## 文件增删与移动
 
@@ -38,7 +67,7 @@ CodeyX 在工作区 `Cargo.toml` 中固定本库的 Git revision。采用本库�
 cargo fmt --all -- --check
 cargo check --locked --all-targets
 cargo test --locked --all-targets
-cargo build --locked --release --lib
+cargo build --locked --release --lib --bin fastctx-mcp
 ```
 
 问题反馈和贡献请提交到[本仓库](https://github.com/Ariember/fastctx/issues)，参见 [CONTRIBUTING.md](./CONTRIBUTING.md)。

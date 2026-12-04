@@ -1,0 +1,79 @@
+{
+  "manifest_version": "0.3",
+  "name": "fastctx",
+  "display_name": "FastCtx",
+  "version": "0.2.6",
+  "description": "Fast local repository file tools MCP server (inspect, grep, glob, replace, delete, move, create_file). Maintained by fraternity-z (Ariember/fastctx), derived from yc-duan/fastctx under Apache-2.0.",
+  "long_description": "# FastCtx (Ariember/fastctx)\n\nFastCtx provides fast, bounded-output local repository file tools over MCP stdio (`fastctx-mcp`), maintained by [fraternity-z](https://github.com/Ariember/fastctx) and derived from [yc-duan/fastctx](https://github.com/yc-duan/fastctx).\n\n## Included Tools\n\n- `inspect_local_file`: Read text, images, and raw bytes with exact `o200k_base` token budgets.\n- `grep`: Ripgrep-powered regex content search with filters and pagination.\n- `glob`: Glob path discovery with filtering and pagination.\n- `replace`: Batch regex find-and-replace with atomic writes, encoding/BOM/CRLF preservation, and concurrency locks.\n- `delete`: Preview-by-default (`dry_run=true`) deletion of explicit files, empty directories, and symlinks.\n- `move`: Same-filesystem move/rename refusing existing destinations.\n- `create_file`: Verbatim UTF-8 file creation refusing existing paths.\n\n## How This Bundle Runs\n\nBecause the compiled `fastctx-mcp` binary embeds the `o200k_base` tokenizer dictionary (~39 MB raw / ~19 MB compressed, exceeding Kettu Marketplace's 10 MB bundle limit), this `.mcpb` ships a lightweight Node.js launcher (`launcher.mjs`). On first start, it downloads the matching platform binary from `https://github.com/Ariember/fastctx/releases/tag/v0.2.6`, verifies its SHA-256 against `SHA256SUMS`, caches it locally, and starts `fastctx-mcp` over stdio. You can override the binary path with `FASTCTX_BIN`.\n\n## Modifications from Upstream (`yc-duan/fastctx`)\n\n1. **Core file-tool focus**: Retained `inspect_local_file`, `grep`, `glob`, and `replace` along with `o200k_base` token budgeting, atomic writes, and file locks; removed the upstream interactive TUI control center, Bash/background job tools (`run`, `run_background`, `job_*`), PDF reader, self-updater, and upstream npm wrapper packages.\n2. **New filesystem mutation tools**: Added `delete` (default `dry_run=true`), `move`, and `create_file` sharing the replacement service's in-process and cross-process locks.\n3. **Standalone stdio MCP server**: Added `src/bin/fastctx-mcp.rs` and `tests/stdio_contract.rs` exposing all 7 tools over MCP stdio alongside the CodeyX native Rust library interface.\n4. **Kettu MCPB distribution**: Added this lightweight `.mcpb` launcher and GitHub Release packaging with SHA-256 verification and full license/NOTICE preservation.\n\n## Upstream Attribution & License (Apache License 2.0)\n\nThis bundle includes `NOTICE`, `LICENSE-APACHE`, `THIRD_PARTY_LICENSES.md`, and `THIRD_PARTY_LICENSES_RUST.md`.\n\n> This product includes FastCtx\n> (https://github.com/yc-duan/fastctx), Copyright (c) 2026 yc-duan,\n> used under the Apache License 2.0.\n>\n> FastCtx is redistributed and/or modified here by the maintainer of\n> this distribution. Any such change is that maintainer's own work\n> and their sole responsibility. It is not endorsed by, not\n> supported by, and not attributable to the author of FastCtx, who\n> accepts no liability of any kind arising from this distribution or\n> from anything built on top of it.\n",
+  "author": {
+    "name": "fraternity-z (derived from yc-duan/fastctx)",
+    "url": "https://github.com/Ariember/fastctx"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ariember/fastctx"
+  },
+  "homepage": "https://github.com/Ariember/fastctx#readme",
+  "documentation": "https://github.com/Ariember/fastctx#readme",
+  "support": "https://github.com/Ariember/fastctx/issues",
+  "license": "Apache-2.0",
+  "keywords": [
+    "mcp",
+    "fastctx",
+    "filesystem",
+    "ripgrep",
+    "grep",
+    "glob",
+    "rust"
+  ],
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "tools": [
+    {
+      "name": "inspect_local_file",
+      "description": "Read text, images, and raw bytes with bounded o200k_base token output."
+    },
+    {
+      "name": "grep",
+      "description": "Fast ripgrep regex content search with filters and pagination."
+    },
+    {
+      "name": "glob",
+      "description": "Find files by glob pattern with filtering and pagination."
+    },
+    {
+      "name": "replace",
+      "description": "Preview or apply batch regex replacements with atomic writes and file locks."
+    },
+    {
+      "name": "delete",
+      "description": "Preview or delete explicit files, empty directories, and symbolic links."
+    },
+    {
+      "name": "move",
+      "description": "Move or rename a file, directory, or symlink within the same filesystem."
+    },
+    {
+      "name": "create_file",
+      "description": "Create a UTF-8 text file verbatim, refusing existing paths."
+    }
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "launcher.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/launcher.mjs"
+      ]
+    }
+  }
+}

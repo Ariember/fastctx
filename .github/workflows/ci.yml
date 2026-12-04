@@ -1,4 +1,4 @@
-# Modified for CodeyX: validate the native file-tool library.
+# Modified for Ariember/fastctx: validate the file tools and their stdio server.
 name: CI
 
 on:
@@ -44,5 +44,5 @@ jobs:
         run: cargo check --locked --all-targets --target ${{ matrix.target }}
       - name: Test
         run: cargo test --locked --all-targets --target ${{ matrix.target }}
-      - name: Build library
-        run: cargo build --locked --release --lib --target ${{ matrix.target }}
+      - name: Build library and MCP server
+        run: cargo build --locked --release --lib --bin fastctx-mcp --target ${{ matrix.target }}

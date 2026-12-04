@@ -1,21 +1,21 @@
 # Contributing to FastCtx
 
-This guide is maintained by fraternity-z for the CodeyX native file-tool library derived from yc-duan/fastctx.
+This guide is maintained by fraternity-z for the FastCtx MCP server and Rust library derived from yc-duan/fastctx.
 
 Report issues and submit focused changes at <https://github.com/Ariember/fastctx/issues>. Include the platform, library revision, and steps to reproduce bugs.
 
 ## Development
 
-Keep changes focused on CodeyX's native file tools and preserve their input schemas, output formats, cancellation behavior, and file-write safeguards.
+Keep changes focused on FastCtx's file tools and preserve their input schemas, output formats, cancellation behavior, and file-write safeguards across the MCP server and Rust library.
 
 ```console
 cargo fmt --all -- --check
 cargo check --locked --all-targets
 cargo test --locked --all-targets
-cargo build --locked --release --lib
+cargo build --locked --release --lib --bin fastctx-mcp
 ```
 
-For API changes, update the CodeyX sidecar and run its native tool tests against the changed library. CodeyX's pinned Git dependency must be updated before the changes reach a normal CodeyX build.
+When adopting a Rust API change in CodeyX, update its pinned Git dependency and run its sidecar's native tool tests against the changed library.
 
 ## License of contributions
 

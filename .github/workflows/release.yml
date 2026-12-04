@@ -1,0 +1,158 @@
+# Modified for Ariember/fastctx: build cross-platform fastctx-mcp binaries and Kettu MCPB bundle.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.2.6)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            binary: fastctx-mcp.exe
+            archive: fastctx-mcp-x86_64-pc-windows-msvc.zip
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            binary: fastctx-mcp.exe
+            archive: fastctx-mcp-aarch64-pc-windows-msvc.zip
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            binary: fastctx-mcp
+            archive: fastctx-mcp-x86_64-unknown-linux-gnu.tar.gz
+          - os: macos-15
+            target: aarch64-apple-darwin
+            binary: fastctx-mcp
+            archive: fastctx-mcp-aarch64-apple-darwin.tar.gz
+          - os: macos-15
+            target: x86_64-apple-darwin
+            binary: fastctx-mcp
+            archive: fastctx-mcp-x86_64-apple-darwin.tar.gz
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - name: Build fastctx-mcp
+        run: cargo build --locked --release --bin fastctx-mcp --target ${{ matrix.target }}
+      - name: Package Windows archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "stage-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.binary }}" $stage
+          Copy-Item LICENSE-APACHE, NOTICE, THIRD_PARTY_LICENSES.md, THIRD_PARTY_LICENSES_RUST.md $stage
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/${{ matrix.archive }}" -Force
+      - name: Package Unix archive
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/stage-${{ matrix.target }}"
+          mkdir -p "$stage" dist
+          cp "target/${{ matrix.target }}/release/${{ matrix.binary }}" "$stage/"
+          chmod 0755 "$stage/${{ matrix.binary }}"
+          cp LICENSE-APACHE NOTICE THIRD_PARTY_LICENSES.md THIRD_PARTY_LICENSES_RUST.md "$stage/"
+          tar -czf "dist/${{ matrix.archive }}" -C "$stage" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/${{ matrix.archive }}
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Build MCPB bundle and SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-mcpb.mjs --out-dir release-assets
+          (
+            cd release-assets
+            sha256sum fastctx-mcp-*.zip fastctx-mcp-*.tar.gz fastctx-mcp-*.mcpb > SHA256SUMS
+            cat SHA256SUMS
+          )
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "value=${TAG}" >> "$GITHUB_OUTPUT"
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.value }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat <<'EOF' > release-notes.md
+          ## FastCtx (`Ariember/fastctx`)
+
+          Standalone stdio MCP server (`fastctx-mcp`) and Kettu MCP Bundle (`.mcpb`) maintained by [fraternity-z](https://github.com/Ariember/fastctx), derived from [yc-duan/fastctx](https://github.com/yc-duan/fastctx).
+
+          ### Changes from Upstream (`yc-duan/fastctx`)
+          - Retained the core Rust file-tool library (`inspect_local_file`, `grep`, `glob`, `replace`) with exact `o200k_base` token budgeting, atomic writes, and concurrency locks; removed the upstream TUI control center, Bash/background job tools, PDF reader, self-updater, and npm packages.
+          - Added explicit filesystem mutation tools: `delete` (defaults to `dry_run=true`), `move`, and `create_file`, sharing the replacement service's in-process and cross-process locks.
+          - Added the standalone `fastctx-mcp` stdio MCP server binary (`src/bin/fastctx-mcp.rs`) and stdio contract tests (`tests/stdio_contract.rs`).
+          - Added a lightweight cross-platform `.mcpb` launcher that downloads and SHA-256-verifies the matching `fastctx-mcp` release binary.
+
+          ### Upstream Attribution (Apache License 2.0)
+
+          ```text
+          This product includes FastCtx
+          (https://github.com/yc-duan/fastctx), Copyright (c) 2026 yc-duan,
+          used under the Apache License 2.0.
+
+          FastCtx is redistributed and/or modified here by the maintainer of
+          this distribution. Any such change is that maintainer's own work
+          and their sole responsibility. It is not endorsed by, not
+          supported by, and not attributable to the author of FastCtx, who
+          accepts no liability of any kind arising from this distribution or
+          from anything built on top of it.
+          ```
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" release-assets/* --title "FastCtx $TAG" --notes-file release-notes.md
+          fi

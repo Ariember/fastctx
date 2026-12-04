@@ -1,6 +1,7 @@
 # Modified for CodeyX: native file-tool library working files.
 # Rust
 /target
+/dist
 
 # Local working files (not part of the published source)
 AGENTS.md
